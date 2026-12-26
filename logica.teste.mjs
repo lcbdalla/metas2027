@@ -1,6 +1,6 @@
 // Rodar: node logica.teste.mjs
 import assert from "node:assert";
-import { diasDoAno, diasDoMes, minutosPorDia, resumo, situacao } from "./logica.js";
+import { diasDoAno, diasDoMes, ehCardio, minutosPorDia, resumo, situacao } from "./logica.js";
 
 assert.equal(diasDoAno().length, 365);
 assert.equal(diasDoMes(1).at(-1), "2027-02-28");
@@ -22,4 +22,7 @@ assert.equal(situacao(cardio, "2027-01-03", hoje, vazio, min), "nao");
 assert.equal(situacao(cardio, "2027-01-03", hoje, vazio, null), "sem"); // relógio não ligado não vira "não fez"
 assert.deepEqual(resumo(cardio, dias, hoje, vazio, min), { ok: 3, nao: 2, total: 5, pct: 60 });
 assert.equal(resumo(banho, dias, "2026-12-30", vazio, null).pct, null);
+for (const a of ["running", "walking", "tennis", "skiing", "surfing", "golf", "soccer"]) assert(ehCardio({ atividade: a, nome: "x" }), a);
+assert(ehCardio({ atividade: "other", nome: "Esqui aquático" }));
+for (const e of [{ atividade: "strengthTraining", nome: "Treino A" }, { atividade: "weightlifting" }, { atividade: "other", nome: "Musculação" }, { atividade: "other" }, {}, { atividade: "stretching" }]) assert(!ehCardio(e), JSON.stringify(e));
 console.log("ok");

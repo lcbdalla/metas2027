@@ -5,18 +5,18 @@ export const isoLocal = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(
 export const diasDoMes = (m) => Array.from({ length: new Date(ANO, m + 1, 0).getDate() }, (_, i) => `${ANO}-${p2(m + 1)}-${p2(i + 1)}`);
 export const diasDoAno = () => Array.from({ length: 12 }, (_, m) => diasDoMes(m)).flat();
 
-// Exercícios do relógio que contam como cardio. Musculação ("strengthTraining", "weightlifting" e
-// "other", que é como o Samsung grava a musculação) fica de fora.
-export const CARDIO = new Set(["running", "runningTreadmill", "walking", "hiking", "cycling", "bikingStationary",
-  "swimming", "swimmingPool", "swimmingOpenWater", "elliptical", "rowing", "rowingMachine", "stairClimbing",
-  "stairClimbingMachine", "crossTraining", "highIntensityIntervalTraining", "dance", "dancing", "boxing", "martialArts",
-  "soccer", "basketball", "volleyball", "handball", "tennis", "tableTennis", "squash", "racquetball", "badminton",
-  "pickleball", "paddling", "skating", "waterPolo", "bootCamp"]);
+// Conta como cardio qualquer esporte, menos musculação e exercícios parados.
+const FORA = new Set(["strengthTraining", "traditionalStrengthTraining", "functionalStrengthTraining", "weightlifting",
+  "coreTraining", "calisthenics", "stretching", "yoga", "pilates", "guidedBreathing"]);
+// O Samsung grava como "other" tanto a musculação quanto esportes sem categoria própria. O Vitá chama de
+// "Musculação" o que veio sem nome; com outro nome (ex.: "Esqui aquático"), conta.
+const NOME_FORA = /muscula|\bpesos?\b|abdomin|alongament|yoga|ioga|pilates|respira/i;
+export const ehCardio = ({ atividade = "other", nome = "Musculação" } = {}) => !FORA.has(atividade) && !(atividade === "other" && NOME_FORA.test(nome));
 
 // Treinos do banco -> { dia: minutos }. O mesmo treino gravado por dois apps se sobrepõe: conta só o maior.
 export function minutosPorDia(treinos) {
   const blocos = [];
-  for (const t of treinos.filter((x) => CARDIO.has(x.extra?.atividade)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio))) {
+  for (const t of treinos.filter((x) => ehCardio(x.extra ?? {})).sort((a, b) => new Date(a.inicio) - new Date(b.inicio))) {
     const ini = +new Date(t.inicio), fim = t.fim ? +new Date(t.fim) : ini + (t.valor || 0) * 1000;
     const seg = t.valor || (fim - ini) / 1000, u = blocos.at(-1);
     if (u && ini < u.fim) { u.seg = Math.max(u.seg, seg); u.fim = Math.max(u.fim, fim); }
