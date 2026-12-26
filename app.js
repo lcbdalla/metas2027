@@ -4,7 +4,7 @@ import { ANO, diasDoAno, diasDoMes, isoLocal, minutosPorDia, resumo, situacao } 
 
 const DEMO = location.hostname === "localhost" && new URLSearchParams(location.search).has("demo");
 // Chaves publicáveis: quem protege os dados são as regras do banco (cada um só lê o que é seu).
-const BANCO = null; // ["https://<projeto>.supabase.co", "<chave publicável>"]
+const BANCO = ["https://rihxhozesoisxxcdnkih.supabase.co", "sb_publishable_KcmExeOHU6cezdkIuF5-cg_yZRhcmOQ"];
 const banco = BANCO && supabase.createClient(...BANCO);
 const vita = supabase.createClient("https://giqgadqepzhtlgnojauf.supabase.co", "sb_publishable_hiEfA2wsQKJ_m7GCvM-rOw_M6rmGKa1", { auth: { storageKey: "metas-vita" } });
 
