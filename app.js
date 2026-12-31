@@ -1,6 +1,7 @@
 // Minhas Metas: app pessoal, com banco próprio no Supabase.
 // Os minutos de cardio vêm do app Vitá, que lê o relógio e guarda os treinos no banco dele.
-import { ANO, diasDoAno, diasDoMes, isoLocal, minutosPorDia, resumo, situacao } from "./logica.js";
+import { ANIMO, CALMA } from "./frases.js";
+import { ANO, completo, diasDoAno, diasDoMes, isoLocal, minutosPorDia, resumo, situacao } from "./logica.js";
 
 const DEMO = location.hostname === "localhost" && new URLSearchParams(location.search).has("demo");
 // Chaves publicáveis: quem protege os dados são as regras do banco (cada um só lê o que é seu).
@@ -19,6 +20,20 @@ const plural = (n) => `${n} ${n === 1 ? "dia" : "dias"}`;
 
 let eu = null, metas = [], marcas = {}, minutos = null, erroVita = "", aba = "hoje", mes = null;
 const marcados = (id) => (marcas[id] ||= new Set());
+
+const saude = () => metas.filter((m) => m.area === "saude" && ["fazer", "cardio"].includes(m.tipo));
+const saudeFeita = (dia) => completo(saude(), dia, hojeISO(), marcas, minutos);
+
+// Uma frase por dia, sem repetir até a lista acabar. A mesma aparece na janela e fica na tela Hoje.
+const frase = (lista, dia) => { const [t, autor] = lista[Math.max(0, diasDoAno().indexOf(dia)) % lista.length]; return `<blockquote>${esc(t)}<cite>${esc(autor)}</cite></blockquote>`; };
+function mostrarFrase(titulo, lista, dia) {
+  $("#frase").innerHTML = `<h2>${titulo}</h2>${frase(lista, dia)}<button class="acao" data-fechar>Fechar</button>`;
+  if (!$("#frase").open) $("#frase").showModal();
+}
+function festejar(dia) {
+  if (dia === hojeISO()) localStorage.setItem("metas-festejado", dia);
+  mostrarFrase("Saúde do dia completa", ANIMO, dia);
+}
 
 let relogioAviso;
 function avisar(t) { const a = $("#aviso"); a.textContent = t; a.classList.add("ver"); clearTimeout(relogioAviso); relogioAviso = setTimeout(() => a.classList.remove("ver"), 3500); }
@@ -63,15 +78,16 @@ async function carregarVita() {
 }
 
 async function marcar(meta, dia, por) {
-  const s = marcados(meta.id), antes = new Set(s);
+  const s = marcados(meta.id), antes = new Set(s), jaFeita = saudeFeita(dia);
   if (meta.tipo === "unica") s.clear();
   if (por) s.add(dia); else s.delete(dia);
   desenhar();
-  if (DEMO) return;
-  const { error } = por
+  const { error } = DEMO ? {} : por
     ? await banco.from("metas_marcas").upsert({ meta_id: meta.id, dia }, { onConflict: "user_id,meta_id,dia", ignoreDuplicates: true })
     : await banco.from("metas_marcas").delete().eq("meta_id", meta.id).eq("dia", dia);
-  if (error) { marcas[meta.id] = antes; desenhar(); avisar("Não consegui salvar. Confira a internet e tente de novo."); }
+  if (error) { marcas[meta.id] = antes; desenhar(); avisar("Não consegui salvar. Confira a internet e tente de novo."); return; }
+  if (por && meta.tipo === "evitar") mostrarFrase("Respire fundo", CALMA, dia);
+  else if (por && !jaFeita && saudeFeita(dia)) festejar(dia);
 }
 
 // ---------- Telas ----------
@@ -93,14 +109,16 @@ function cartaoHoje(m, hoje, dentro) {
     const errou = sit === "nao";
     selo = `<span class="selo ${errou ? "nao" : "ok"}">${errou ? "Perdi a calma" : "Calmo até agora"}</span>`;
     botao = `<button class="acao ${errou ? "desfaz" : "nao"}" data-meta="${esc(m.id)}" data-dia="${hoje}" data-por="${errou ? "" : 1}">${errou ? "Desfazer" : "Hoje eu perdi a calma"}</button>`;
+    if (errou) corpo = frase(CALMA, hoje);
   } else if (m.tipo === "fazer") {
     const fez = sit === "ok";
     selo = `<span class="selo ${fez ? "ok" : "aberto"}">${fez ? "Feito" : "Falta fazer"}</span>`;
     botao = `<button class="acao ${fez ? "desfaz" : ""}" data-meta="${esc(m.id)}" data-dia="${hoje}" data-por="${fez ? "" : 1}">${fez ? "Desfazer" : "Fiz hoje"}</button>`;
-  } else if (minutos) {
-    const n = minutos[hoje] || 0;
-    selo = `<span class="selo ${sit === "ok" ? "ok" : "aberto"}">${n} de ${m.alvo} min</span>`;
-    corpo = `<div class="barra"><i style="width:${Math.min(100, (n / m.alvo) * 100)}%"></i></div><p>Vem do relógio. Para atualizar, abra o app Vitá no celular.</p>`;
+  } else {
+    const n = minutos?.[hoje] || 0, relogio = n >= m.alvo, mao = s.has(hoje);
+    selo = `<span class="selo ${sit === "ok" ? "ok" : "aberto"}">${mao && !relogio ? "Feito sem relógio" : minutos ? `${n} de ${m.alvo} min` : "Falta fazer"}</span>`;
+    if (minutos) corpo = `<div class="barra"><i style="width:${Math.min(100, (n / m.alvo) * 100)}%"></i></div><p>Vem do relógio. Para atualizar, abra o app Vitá no celular.</p>`;
+    if (!relogio) botao = `<button class="acao ${mao ? "desfaz" : ""}" data-meta="${esc(m.id)}" data-dia="${hoje}" data-por="${mao ? "" : 1}">${mao ? "Desfazer" : "Fiz sem o relógio"}</button>`;
   }
   if (m.tipo === "cardio" && erroVita && minutos) corpo += `<p class="erro">${esc(erroVita)}</p>`;
   const cartao = `<section class="carta"><div class="linha"><h3>${esc(m.nome)}</h3>${selo}</div>${m.detalhe ? `<p>${esc(m.detalhe)}</p>` : ""}${corpo}${botao}</section>`;
@@ -114,7 +132,9 @@ function telaHoje() {
     : hoje > ULTIMO ? `<div class="nota">O ano de ${ANO} terminou. Veja o resultado em Evolução.</div>` : "";
   return nota + AREAS.map(([id, nome]) => {
     const l = metas.filter((m) => m.area === id);
-    return l.length ? `<h2>${nome}</h2>${l.map((m) => cartaoHoje(m, hoje, dentro)).join("")}` : "";
+    const extra = id !== "saude" || !dentro ? "" : saudeFeita(hoje) ? `<section class="carta feita"><h3>Saúde do dia completa</h3>${frase(ANIMO, hoje)}</section>`
+      : `<p class="dica">Marque o que você fizer. O que ficar sem marcar conta como não feito.</p>`;
+    return l.length ? `<h2>${nome}</h2>${extra}${l.map((m) => cartaoHoje(m, hoje, dentro)).join("")}` : "";
   }).join("");
 }
 
@@ -123,19 +143,18 @@ function telaEvolucao() {
   const topo = `<div class="mes"><button data-mes="-1" aria-label="Mês anterior" ${mes === 0 ? "disabled" : ""}>‹</button><b>${MESES[mes]} de ${ANO}</b><button data-mes="1" aria-label="Próximo mês" ${mes === 11 ? "disabled" : ""}>›</button></div>`;
   return topo + metas.filter((m) => ["evitar", "fazer", "cardio"].includes(m.tipo)).map((m) => {
     const s = marcados(m.id);
-    if (m.tipo === "cardio" && !minutos) return `<section class="carta"><h3>${esc(m.nome)}</h3><p>Ligue o relógio na aba Hoje para ver a evolução.</p></section>`;
     const r = resumo(m, dias, hoje, s, minutos), a = resumo(m, diasDoAno(), hoje, s, minutos);
     const [bom, ruim] = m.tipo === "evitar" ? ["calmo", "nervoso"] : ["feito", "não feito"];
     const caixa = (t, x) => `<div>${t}<b>${x.pct === null ? "—" : x.pct + "%"}</b>${plural(x.ok)} ${bom}${x.ok === 1 ? "" : "s"}<br>${plural(x.nao)} ${ruim}${x.nao === 1 ? "" : "s"}</div>`;
     const cal = dias.map((d) => {
-      const st = situacao(m, d, hoje, s, minutos), min = m.tipo === "cardio" && st !== "futuro" ? minutos[d] || 0 : null;
-      const nome = { ok: bom, nao: ruim, aberto: "em aberto", futuro: "ainda não chegou" }[st];
-      return `<button class="${st} ${d === hoje ? "hoje" : ""}" aria-label="${br(d)}: ${nome}${min === null ? "" : `, ${min} minutos`}" ${m.tipo === "cardio" || st === "futuro" ? "disabled" : ""} data-meta="${esc(m.id)}" data-dia="${d}" data-por="${s.has(d) ? "" : 1}">${+d.slice(8)}${min === null ? "" : `<small>${min}m</small>`}</button>`;
+      const st = situacao(m, d, hoje, s, minutos), min = m.tipo === "cardio" && minutos && st !== "futuro" ? minutos[d] || 0 : null, relogio = min !== null && min >= m.alvo;
+      const nome = { ok: bom, nao: ruim, aberto: "em aberto", futuro: "ainda não chegou", sem: "relógio não ligado" }[st] + (m.tipo === "cardio" && st === "ok" && !relogio ? " sem relógio" : "");
+      return `<button class="${st} ${d === hoje ? "hoje" : ""}" aria-label="${br(d)}: ${nome}${min === null ? "" : `, ${min} minutos`}" ${relogio || st === "futuro" ? "disabled" : ""} data-meta="${esc(m.id)}" data-dia="${d}" data-por="${s.has(d) ? "" : 1}">${+d.slice(8)}${min === null ? "" : `<small>${st === "ok" && !relogio ? "✓" : min + "m"}</small>`}</button>`;
     }).join("");
     const ano = MESES.map((n, i) => { const x = resumo(m, diasDoMes(i), hoje, s, minutos).pct; return `<div title="${n}: ${x === null ? "sem dados" : x + "%"}"><div class="col"><i style="height:${x || 0}%"></i></div>${n[0]}</div>`; }).join("");
     return `<section class="carta"><h3>${esc(m.nome)}</h3><div class="numeros">${caixa("No mês", r)}${caixa("No ano", a)}</div>
       <div class="cal">${[..."DSTQQSS"].map((x) => `<span>${x}</span>`).join("")}${"<span></span>".repeat(vazios)}${cal}</div>
-      ${m.tipo === "cardio" ? "" : `<p>Toque em um dia para corrigir.</p>`}<div class="ano">${ano}</div></section>`;
+      <p>${m.tipo !== "cardio" ? "Toque em um dia para corrigir." : minutos ? "Fez sem o relógio? Toque no dia para marcar." : "Ligue o relógio na aba Hoje para ver os minutos. Fez sem ele? Toque no dia para marcar."}</p><div class="ano">${ano}</div></section>`;
   }).join("");
 }
 
@@ -152,14 +171,17 @@ function desenhar() {
 
 async function carregar() {
   if (!BANCO && !DEMO) { $("#tela").innerHTML = `<p class="vazio">O app está quase pronto. Falta ligar o banco de dados.</p>`; return; }
-  try { await carregarMetas(); if (eu && metas.some((m) => m.tipo === "cardio")) await carregarVita(); desenhar(); }
+  try { await carregarMetas(); if (eu && metas.some((m) => m.tipo === "cardio")) await carregarVita(); desenhar();
+    // Completou pelo relógio, sem toque nenhum: mostra a frase uma vez no dia.
+    if (eu && saudeFeita(hojeISO()) && localStorage.getItem("metas-festejado") !== hojeISO()) festejar(hojeISO()); }
   catch { if (metas.length) avisar("Sem conexão. Mostrando o que já estava aberto."); else $("#tela").innerHTML = `<div class="vazio"><p>Não consegui carregar. Confira a internet.</p><button class="acao" data-tentar>Tentar de novo</button></div>`; }
 }
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.aba) { aba = b.dataset.aba; desenhar(); scrollTo(0, 0); }
+  if ("fechar" in b.dataset) $("#frase").close();
+  else if (b.dataset.aba) { aba = b.dataset.aba; desenhar(); scrollTo(0, 0); }
   else if (b.dataset.mes) { mes += +b.dataset.mes; desenhar(); }
   else if ("tentar" in b.dataset) carregar();
   else if (b.dataset.meta) { const m = metas.find((x) => x.id === b.dataset.meta); if (m) marcar(m, b.dataset.dia, !!b.dataset.por); }

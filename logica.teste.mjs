@@ -1,6 +1,7 @@
 // Rodar: node logica.teste.mjs
 import assert from "node:assert";
-import { diasDoAno, diasDoMes, ehCardio, minutosPorDia, resumo, situacao } from "./logica.js";
+import { ANIMO, CALMA } from "./frases.js";
+import { completo, diasDoAno, diasDoMes, ehCardio, minutosPorDia, resumo, situacao } from "./logica.js";
 
 assert.equal(diasDoAno().length, 365);
 assert.equal(diasDoMes(1).at(-1), "2027-02-28");
@@ -25,4 +26,15 @@ assert.equal(resumo(banho, dias, "2026-12-30", vazio, null).pct, null);
 for (const a of ["running", "walking", "tennis", "skiing", "surfing", "golf", "soccer"]) assert(ehCardio({ atividade: a, nome: "x" }), a);
 assert(ehCardio({ atividade: "other", nome: "Esqui aquático" }));
 for (const e of [{ atividade: "strengthTraining", nome: "Treino A" }, { atividade: "weightlifting" }, { atividade: "other", nome: "Musculação" }, { atividade: "other" }, {}, { atividade: "stretching" }]) assert(!ehCardio(e), JSON.stringify(e));
+// Cardio marcado à mão vale, com ou sem relógio ligado.
+assert.equal(situacao(cardio, "2027-01-03", hoje, new Set(["2027-01-03"]), min), "ok");
+assert.equal(situacao(cardio, hoje, hoje, new Set([hoje]), null), "ok");
+// Dia de saúde completo: relógio + marcas; faltando uma, não.
+const saude = [{ id: "c", ...cardio }, { id: "b", ...banho }, { id: "a", ...banho }], d2 = "2027-01-02", d3 = "2027-01-03";
+assert(completo(saude, d2, hoje, { b: new Set([d2]), a: new Set([d2]) }, min));
+assert(!completo(saude, d2, hoje, { b: new Set([d2]) }, min));
+assert(!completo(saude, d3, hoje, { b: new Set([d3]), a: new Set([d3]) }, min));
+assert(completo(saude, d3, hoje, { c: new Set([d3]), b: new Set([d3]), a: new Set([d3]) }, min));
+assert(!completo([], d2, hoje, {}, min));
+for (const l of [CALMA, ANIMO]) { assert(l.every(([f, a]) => f && a)); assert.equal(new Set(l.map(([f]) => f)).size, l.length); }
 console.log("ok");

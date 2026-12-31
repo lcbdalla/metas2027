@@ -11,7 +11,7 @@ create table if not exists public.metas (
   ordem   int not null default 0,
   primary key (user_id, id)
 );
--- Um registro = dia marcado ("evitar": errou; "fazer": fez; "unica": dia em que concluiu).
+-- Um registro = dia marcado ("evitar": errou; "fazer": fez; "cardio": fez sem o relógio; "unica": dia em que concluiu).
 create table if not exists public.metas_marcas (
   user_id uuid not null default auth.uid(),
   meta_id text not null,

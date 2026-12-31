@@ -32,12 +32,17 @@ export function minutosPorDia(treinos) {
 export function situacao(meta, dia, hoje, marcas, minutos) {
   if (dia > hoje) return "futuro";
   if (meta.tipo === "evitar") return marcas.has(dia) ? "nao" : "ok"; // só marca quando errou
+  if (marcas.has(dia)) return "ok"; // no cardio, é o dia em que ele fez sem o relógio
   if (meta.tipo === "cardio") {
     if (!minutos) return "sem";
     if ((minutos[dia] || 0) >= meta.alvo) return "ok";
-  } else if (marcas.has(dia)) return "ok";
+  }
   return dia === hoje ? "aberto" : "nao";
 }
+
+// Todas as metas da lista feitas no dia?
+export const completo = (metas, dia, hoje, marcas, minutos) => metas.length > 0
+  && metas.every((m) => situacao(m, dia, hoje, marcas[m.id] || new Set(), minutos) === "ok");
 
 export function resumo(meta, dias, hoje, marcas, minutos) {
   let ok = 0, nao = 0;
